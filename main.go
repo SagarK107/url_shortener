@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 )
 
 const maxURLLength = 2000 // length picked as 2000 for overly long urls
@@ -46,7 +47,16 @@ func main() {
 
 	fmt.Printf("Server listening on %s (public URL %s)\n", addr, config.BaseURL)
 
-	err = http.ListenAndServe(addr, srv.newMux())
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           srv.newMux(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	err = server.ListenAndServe()
 
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal("Error in server:", err)
