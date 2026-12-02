@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
 )
 
 type Server struct {
@@ -22,7 +21,6 @@ func NewServer(store *MemoryStore, baseURL string) *Server {
 
 func (srv *Server) shorten(w http.ResponseWriter, req *http.Request) {
 
-	time.Sleep(6 * time.Second)
 	req.Body = http.MaxBytesReader(w, req.Body, 1048576)
 
 	var urlBody urlBody
