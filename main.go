@@ -1,10 +1,15 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 )
 
@@ -40,6 +45,12 @@ func main() {
 		log.Fatalf("invalid configuration: %v", err)
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// Room for one value, so the goroutine below can always deliver its
+	// result and finish, even after main has stopped listening.
+	errCh := make(chan error, 1)
+
 	store := NewMemoryStore()
 	srv := NewServer(store, config.BaseURL)
 
@@ -56,10 +67,37 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	err = server.ListenAndServe()
+	// Serve on the side. ListenAndServe blocks for as long as the server
+	// runs, so main must not call it directly or it could never reach the
+	// select below.
+	go func() {
+		errCh <- server.ListenAndServe()
+	}()
 
-	if err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal("Error in server:", err)
+	// Wait for whichever happens first: the server fails, or we are told to stop.
+	select {
+	case err := <-errCh:
+		// Shutdown hasn't been called, so this is a real failure,
+		// such as the port already being in use.
+		if !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("server failed: %v", err)
+		}
+		return
+
+	case <-ctx.Done():
+		stop() // restore default handling: a second Ctrl+C now force-quits
+		slog.Info("shutting down; waiting up to 10s for in-flight requests")
 	}
+
+	// A fresh context: ctx is already cancelled, so anything built from it
+	// would give Shutdown no time at all.
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		slog.Error("shutdown did not finish cleanly", "err", err)
+		return
+	}
+	slog.Info("server stopped cleanly")
 
 }
