@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -307,7 +308,7 @@ func TestShortenRejectsBadInput(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			store := NewMemoryStore()
+			store := &spyStore{Store: NewMemoryStore()}
 			srv := NewServer(store, testBaseURL)
 
 			req := httptest.NewRequest(test.method, "/shorten", strings.NewReader(test.body))
@@ -317,11 +318,26 @@ func TestShortenRejectsBadInput(t *testing.T) {
 			if w.Code != test.wantStatus {
 				t.Errorf("got status %d, want %d, body %q", w.Code, test.wantStatus, w.Body.String())
 			}
-			if len(store.urlToCode) != 0 || len(store.codeToURL) != 0 {
-				t.Errorf("rejected request was stored: urls=%v codes=%v", store.urlToCode, store.codeToURL)
+			// A rejected request must never reach the store, whatever kind it is.
+			if store.createCalls != 0 {
+				t.Errorf("rejected request called GetOrCreate %d times, want 0", store.createCalls)
 			}
 		})
 	}
+}
+
+// spyStore wraps a real Store and counts GetOrCreate calls. Embedding the
+// Store interface gives spyStore every Store method for free; it only
+// overrides GetOrCreate to count before passing the call on.
+// Not safe for concurrent use: the counter has no lock.
+type spyStore struct {
+	Store
+	createCalls int
+}
+
+func (s *spyStore) GetOrCreate(ctx context.Context, url string) (string, bool, error) {
+	s.createCalls++
+	return s.Store.GetOrCreate(ctx, url)
 }
 
 // getRedirect calls the redirect handler directly. A direct call skips the
@@ -448,8 +464,11 @@ func TestConcurrentSameURL(t *testing.T) {
 			t.Fatalf("same URL got different codes: %q and %q", bodies[0].ShortURL, body.ShortURL)
 		}
 	}
-	if len(srv.store.urlToCode) != 1 || len(srv.store.codeToURL) != 1 {
-		t.Errorf("stored %d URLs and %d codes, want 1 of each", len(srv.store.urlToCode), len(srv.store.codeToURL))
+	// The one code everyone got must actually be saved and point to the URL.
+	code := codeFrom(t, bodies[0].ShortURL)
+	got, found, err := store.Lookup(t.Context(), code)
+	if err != nil || !found || got != "https://go.dev/same" {
+		t.Errorf("Lookup(%q) = %q, %v, %v; want %q, true, nil", code, got, found, err, "https://go.dev/same")
 	}
 }
 

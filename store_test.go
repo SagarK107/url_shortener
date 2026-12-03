@@ -17,12 +17,12 @@ func TestGetOrCreateGivesUpOnCollisions(t *testing.T) {
 	}
 
 	// First URL: "aaaaaaa" is still free, so this must succeed.
-	if _, _, err := store.GetOrCreate("https://go.dev"); err != nil {
+	if _, _, err := store.GetOrCreate(t.Context(), "https://go.dev"); err != nil {
 		t.Fatalf("first URL: unexpected error %v", err)
 	}
 
 	// Second URL: every attempt returns "aaaaaaa", which is now taken.
-	_, _, err := store.GetOrCreate("https://example.com")
+	_, _, err := store.GetOrCreate(t.Context(), "https://example.com")
 	if !errors.Is(err, ErrNoFreeCode) {
 		t.Fatalf("second URL: got error %v, want %v", err, ErrNoFreeCode)
 	}
@@ -48,13 +48,13 @@ func TestGetOrCreateRetriesOnCollisions(t *testing.T) {
 		return "bbbbbbb", nil
 
 	}
-	_, _, err := store.GetOrCreate("www.google.com")
+	_, _, err := store.GetOrCreate(t.Context(), "www.google.com")
 
 	if err != nil {
 		t.Fatalf("unexpected error %v", err)
 	}
 
-	code, _, err := store.GetOrCreate("www.king.com")
+	code, _, err := store.GetOrCreate(t.Context(), "www.king.com")
 
 	if err != nil {
 		t.Fatalf("unexpected error %v", err)
@@ -76,7 +76,7 @@ func TestGeneratorFailureCase(t *testing.T) {
 		return "", errors.New("random source broken")
 	}
 
-	_, _, err := store.GetOrCreate("www.c.com")
+	_, _, err := store.GetOrCreate(t.Context(), "www.c.com")
 
 	if err == nil {
 		t.Fatalf("expected error but did not get error")
@@ -103,11 +103,11 @@ func TestGetOrCreateSucceedsOnLastAttempt(t *testing.T) {
 		return "bbbbbbb", nil // the second URL's final attempt
 	}
 
-	if _, _, err := store.GetOrCreate("https://go.dev"); err != nil {
+	if _, _, err := store.GetOrCreate(t.Context(), "https://go.dev"); err != nil {
 		t.Fatalf("first URL: unexpected error %v", err)
 	}
 
-	code, _, err := store.GetOrCreate("https://example.com")
+	code, _, err := store.GetOrCreate(t.Context(), "https://example.com")
 	if err != nil {
 		t.Fatalf("second URL: got error %v, want success on the last attempt", err)
 	}

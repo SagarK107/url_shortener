@@ -8,11 +8,11 @@ import (
 )
 
 type Server struct {
-	store   *MemoryStore
+	store   Store
 	baseURL string
 }
 
-func NewServer(store *MemoryStore, baseURL string) *Server {
+func NewServer(store Store, baseURL string) *Server {
 	return &Server{
 		store:   store,
 		baseURL: baseURL,
@@ -49,7 +49,7 @@ func (srv *Server) shorten(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	code, isShortURLExisting, err := srv.store.GetOrCreate(normalizedURL)
+	code, isShortURLExisting, err := srv.store.GetOrCreate(req.Context(), normalizedURL)
 
 	if err != nil {
 		slog.Error("getOrCreate error", "err", err.Error())
@@ -83,7 +83,14 @@ func (srv *Server) redirect(w http.ResponseWriter, req *http.Request) {
 
 	shortenedURL := req.PathValue("shortenedURL")
 
-	originalURL, ok := srv.store.Lookup(shortenedURL)
+	originalURL, ok, err := srv.store.Lookup(req.Context(), shortenedURL)
+
+	// Check err first: when the lookup itself failed, ok means nothing.
+	if err != nil {
+		slog.Error("lookup error", "err", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
 
 	if !ok {
 		http.Error(w, "The requested URL does not exist", http.StatusNotFound)
