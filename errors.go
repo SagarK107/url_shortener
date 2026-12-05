@@ -11,3 +11,5 @@ var ErrURLCouldNotBeParsed = errors.New("URL could not be parsed")
 var ErrMissingHost = errors.New("missing host")
 
 var ErrNoFreeCode = errors.New("couldnt find a free code")
+
+var ErrDBCouldNotBeOpened = errors.New("db could not be opened")
