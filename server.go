@@ -106,5 +106,5 @@ func (srv *Server) newMux() http.Handler {
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("POST /shorten", srv.shorten)
 	mux.HandleFunc("GET /{shortenedURL}", srv.redirect)
-	return mux
+	return recoverPanics(mux)
 }
