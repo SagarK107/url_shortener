@@ -51,7 +51,11 @@ func main() {
 	// result and finish, even after main has stopped listening.
 	errCh := make(chan error, 1)
 
-	store := NewMemoryStore()
+	store, err := NewSQLStore(ctx, config.DBPath)
+	if err != nil {
+		log.Fatalf("opening database: %v", err)
+	}
+	defer store.Close()
 	srv := NewServer(store, config.BaseURL)
 
 	addr := config.Addr()

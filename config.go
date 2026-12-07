@@ -20,6 +20,7 @@ type Config struct {
 	Port    string // PORT: the port this process listens on
 	Host    string // HOST: the interface to listen on; "0.0.0.0" when deployed
 	BaseURL string // BASE_URL: public origin used in short URLs, no trailing slash
+	DBPath  string // DB_PATH: where the SQLite file lives
 }
 
 // Defaults for local development.
@@ -27,6 +28,7 @@ const (
 	defaultPort    = "8080"
 	defaultHost    = "localhost"
 	defaultBaseURL = "http://localhost:8080"
+	defaultDBPath  = "links.db"
 )
 
 // loadDotEnv copies a local .env file into the environment, if there is one.
@@ -48,6 +50,7 @@ func loadConfig() (Config, error) {
 		Port:    getenv("PORT", defaultPort),
 		Host:    getenv("HOST", defaultHost),
 		BaseURL: strings.TrimRight(getenv("BASE_URL", defaultBaseURL), "/"),
+		DBPath:  getenv("DB_PATH", defaultDBPath),
 	}
 
 	port, err := strconv.Atoi(cfg.Port)
