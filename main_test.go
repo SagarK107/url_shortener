@@ -322,6 +322,10 @@ func TestShortenRejectsBadInput(t *testing.T) {
 			if store.createCalls != 0 {
 				t.Errorf("rejected request called GetOrCreate %d times, want 0", store.createCalls)
 			}
+
+			if strings.Contains(w.Body.String(), "short_url") {
+				t.Errorf("rejected request wrote a success body")
+			}
 		})
 	}
 }

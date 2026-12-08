@@ -1,21 +1,26 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"html/template"
 	"log/slog"
 	"net/http"
 )
 
 type Server struct {
-	store   Store
-	baseURL string
+	store     Store
+	baseURL   string
+	templates *template.Template
 }
 
 func NewServer(store Store, baseURL string) *Server {
 	return &Server{
-		store:   store,
-		baseURL: baseURL,
+		store:     store,
+		baseURL:   baseURL,
+		templates: template.Must(template.ParseFS(webFS, "templates/*.html")),
 	}
 }
 
@@ -32,29 +37,20 @@ func (srv *Server) shorten(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "Error Decoding JSON: Invalid JSON sent.", http.StatusBadRequest)
 		return
 	}
-	normalizedURL, err := normalizeURL(urlBody.Url)
+
+	code, isShortURLExisting, normalizedURL, err := createLink(req.Context(), urlBody.Url, srv)
 
 	if err != nil {
+		if errors.Is(err, ErrBadRequest) {
 
-		http.Error(w, err.Error(), http.StatusBadRequest)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+
+		} else {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+
 		return
 
-	}
-
-	err = validateURL(normalizedURL)
-
-	if err != nil {
-
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	code, isShortURLExisting, err := srv.store.GetOrCreate(req.Context(), normalizedURL)
-
-	if err != nil {
-		slog.Error("getOrCreate error", "err", err.Error())
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
 	}
 
 	shortURL := fmt.Sprintf("%s/%s", srv.baseURL, code)
@@ -106,5 +102,50 @@ func (srv *Server) newMux() http.Handler {
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("POST /shorten", srv.shorten)
 	mux.HandleFunc("GET /{shortenedURL}", srv.redirect)
+	mux.HandleFunc("GET /{$}", srv.home) // {$}: exactly "/", not a catch-all
+
+	// Files sent to the browser unchanged (htmx.min.js, later CSS). The URL
+	// /static/htmx.min.js is looked up as static/htmx.min.js inside webFS,
+	// so the folder name and the URL prefix must match.
+	mux.Handle("GET /static/", http.FileServerFS(webFS))
 	return recoverPanics(mux)
+}
+
+func (srv *Server) home(w http.ResponseWriter, req *http.Request) {
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	err := srv.templates.ExecuteTemplate(w, "index.html", nil)
+
+	if err != nil {
+		slog.Error("rendering home page", "err", err) // too late to send a 500, the page has started
+	}
+
+}
+
+func createLink(ctx context.Context, url string, srv *Server) (code string, isShortURLExisting bool, normalizedURL string, err error) {
+	normalizedURL, err = normalizeURL(url)
+
+	if err != nil {
+
+		return "", false, "", ErrBadRequest
+
+	}
+
+	err = validateURL(normalizedURL)
+
+	if err != nil {
+
+		return "", false, "", ErrBadRequest
+	}
+
+	code, isShortURLExisting, err = srv.store.GetOrCreate(ctx, normalizedURL)
+
+	if err != nil {
+		slog.Error("getOrCreate error", "err", err.Error())
+
+		return "", false, "", ErrInternalServerError
+	}
+
+	return code, isShortURLExisting, normalizedURL, nil
 }
