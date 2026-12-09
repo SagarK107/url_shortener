@@ -14,5 +14,5 @@ var ErrNoFreeCode = errors.New("couldnt find a free code")
 
 var ErrDBCouldNotBeOpened = errors.New("db could not be opened")
 
-var ErrBadRequest = errors.New("http bad request")
+var ErrInvalidURL = errors.New("invalid URL")
 var ErrInternalServerError = errors.New("internal server error")

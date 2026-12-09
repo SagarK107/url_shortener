@@ -16,6 +16,13 @@ type Server struct {
 	templates *template.Template
 }
 
+// resultData is what the "result" fragment shows: either an error or a link.
+type resultData struct {
+	ShortURL    string
+	OriginalURL string
+	Error       string
+}
+
 func NewServer(store Store, baseURL string) *Server {
 	return &Server{
 		store:     store,
@@ -38,10 +45,10 @@ func (srv *Server) shorten(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	code, isShortURLExisting, normalizedURL, err := createLink(req.Context(), urlBody.Url, srv)
+	code, isShortURLExisting, normalizedURL, err := srv.createLink(req.Context(), urlBody.Url)
 
 	if err != nil {
-		if errors.Is(err, ErrBadRequest) {
+		if errors.Is(err, ErrInvalidURL) {
 
 			http.Error(w, err.Error(), http.StatusBadRequest)
 
@@ -123,12 +130,12 @@ func (srv *Server) home(w http.ResponseWriter, req *http.Request) {
 
 }
 
-func createLink(ctx context.Context, url string, srv *Server) (code string, isShortURLExisting bool, normalizedURL string, err error) {
+func (srv *Server) createLink(ctx context.Context, url string) (code string, isShortURLExisting bool, normalizedURL string, err error) {
 	normalizedURL, err = normalizeURL(url)
 
 	if err != nil {
 
-		return "", false, "", ErrBadRequest
+		return "", false, "", fmt.Errorf("%w: %w", ErrInvalidURL, err)
 
 	}
 
@@ -136,7 +143,7 @@ func createLink(ctx context.Context, url string, srv *Server) (code string, isSh
 
 	if err != nil {
 
-		return "", false, "", ErrBadRequest
+		return "", false, "", ErrInvalidURL
 	}
 
 	code, isShortURLExisting, err = srv.store.GetOrCreate(ctx, normalizedURL)

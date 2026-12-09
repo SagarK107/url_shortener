@@ -1,0 +1,8 @@
+{{define "result"}}
+  {{if .Error}}
+    <p role="alert">{{.Error}}</p>
+  {{else}}
+    <p>Short link: <a href="{{.ShortURL}}">{{.ShortURL}}</a></p>
+    <p>for {{.OriginalURL}}</p>
+  {{end}}
+{{end}}
