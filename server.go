@@ -107,7 +107,8 @@ func (srv *Server) redirect(w http.ResponseWriter, req *http.Request) {
 func (srv *Server) newMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health)
-	mux.HandleFunc("POST /shorten", srv.shorten)
+	mux.HandleFunc("POST /shorten", srv.shorten)  // JSON API (curl, Postman)
+	mux.HandleFunc("POST /links", srv.shortenForm) // HTML fragment for the HTMX form
 	mux.HandleFunc("GET /{shortenedURL}", srv.redirect)
 	mux.HandleFunc("GET /{$}", srv.home) // {$}: exactly "/", not a catch-all
 
@@ -143,7 +144,7 @@ func (srv *Server) createLink(ctx context.Context, url string) (code string, isS
 
 	if err != nil {
 
-		return "", false, "", ErrInvalidURL
+		return "", false, "", fmt.Errorf("%w: %w", ErrInvalidURL, err)
 	}
 
 	code, isShortURLExisting, err = srv.store.GetOrCreate(ctx, normalizedURL)
@@ -155,4 +156,45 @@ func (srv *Server) createLink(ctx context.Context, url string) (code string, isS
 	}
 
 	return code, isShortURLExisting, normalizedURL, nil
+}
+
+func (srv *Server) shortenForm(w http.ResponseWriter, req *http.Request) {
+	req.Body = http.MaxBytesReader(w, req.Body, 1048576) // this is to prevent large bodies from causing DOS attacks
+	url := req.FormValue("url")
+
+	code, isShortURLExisting, normalizedURL, err := srv.createLink(req.Context(), url)
+	var statusCode int
+	var response resultData
+	if errors.Is(err, ErrInvalidURL) {
+		// The user's mistake: show them the reason. Fields left out
+		// (ShortURL, OriginalURL) get their zero value, "".
+		statusCode = http.StatusUnprocessableEntity
+		response = resultData{Error: err.Error()}
+
+	} else if err != nil {
+		// Our failure: createLink already logged the details, so the
+		// user gets a generic message with no internals.
+		statusCode = http.StatusInternalServerError
+		response = resultData{Error: "Something went wrong. Please try again."}
+
+	} else {
+		statusCode = http.StatusCreated // a new link was made
+		if isShortURLExisting {
+			statusCode = http.StatusOK // the link already existed
+		}
+		response = resultData{
+			ShortURL:    srv.baseURL + "/" + code, // the full link, not just the code
+			OriginalURL: normalizedURL,
+		}
+	}
+
+	// Order matters: headers first, then the status, then the body.
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(statusCode)
+
+	err = srv.templates.ExecuteTemplate(w, "result", response)
+	if err != nil {
+		// The status is already sent, so all we can do is record it.
+		slog.Error("rendering result fragment", "err", err)
+	}
 }

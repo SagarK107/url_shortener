@@ -330,6 +330,24 @@ func TestShortenRejectsBadInput(t *testing.T) {
 	}
 }
 
+// A rejected URL must tell the user WHY, not just "invalid URL".
+// createLink wraps the specific reason (here ErrSchemeMustBeHTTPOrHTTPS)
+// inside ErrInvalidURL, so the message carries both.
+func TestShortenExplainsWhyURLIsInvalid(t *testing.T) {
+	srv := NewServer(NewMemoryStore(), testBaseURL)
+
+	req := httptest.NewRequest(http.MethodPost, "/shorten", strings.NewReader(bodyFor("ftp://go.dev")))
+	w := httptest.NewRecorder()
+	srv.newMux().ServeHTTP(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d, body %q", w.Code, http.StatusBadRequest, w.Body.String())
+	}
+	if want := ErrSchemeMustBeHTTPOrHTTPS.Error(); !strings.Contains(w.Body.String(), want) {
+		t.Errorf("body = %q, want it to contain the reason %q", w.Body.String(), want)
+	}
+}
+
 // spyStore wraps a real Store and counts GetOrCreate calls. Embedding the
 // Store interface gives spyStore every Store method for free; it only
 // overrides GetOrCreate to count before passing the call on.

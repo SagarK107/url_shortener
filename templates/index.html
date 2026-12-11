@@ -4,6 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>URL Shortener</title>
+    <!-- By default HTMX 2 ignores 4xx/5xx responses, so error fragments would
+         never appear. These rules are checked in order; the first match wins.
+         Ours (422, 500) sit between HTMX's own defaults. -->
+    <meta name="htmx-config" content='{"responseHandling":[
+        {"code":"204", "swap": false},
+        {"code":"[23]..", "swap": true},
+        {"code":"422", "swap": true},
+        {"code":"500", "swap": true},
+        {"code":"[45]..", "swap": false, "error": true},
+        {"code":"...", "swap": false}
+    ]}'>
 </head>
 <body>
     <h1>URL Shortener</h1>
