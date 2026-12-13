@@ -33,23 +33,22 @@ func TestHomePage(t *testing.T) {
 	}
 }
 
-// TestHomePageScriptsLoad follows every <script src="..."> on the home page
-// and checks the server actually serves it. This catches a template that
-// points at a path no route answers (e.g. "../script/htmx.min.js").
-func TestHomePageScriptsLoad(t *testing.T) {
+// TestHomePageAssetsLoad follows every src="..." and href="..." on the home
+// page and checks the server actually serves it. This catches a template that
+// points at a path no route answers (e.g. "../script/htmx.min.js"), or a
+// stylesheet that was never built or committed.
+func TestHomePageAssetsLoad(t *testing.T) {
 	body := get(t, "/").Body.String()
 
-	// Find the value of every src="..." attribute.
-	srcs := regexp.MustCompile(`src="([^"]+)"`).FindAllStringSubmatch(body, -1)
-	if len(srcs) == 0 {
-		t.Fatal("home page has no <script src>; expected at least htmx")
+	assets := regexp.MustCompile(`(?:src|href)="([^"]+)"`).FindAllStringSubmatch(body, -1)
+	if len(assets) < 2 {
+		t.Fatalf("found %d assets on the home page, want at least htmx and the stylesheet", len(assets))
 	}
 
-	for _, match := range srcs {
-		src := match[1]
-		w := get(t, src)
-		if w.Code != http.StatusOK {
-			t.Errorf("script %q: status = %d, want %d", src, w.Code, http.StatusOK)
+	for _, match := range assets {
+		path := match[1]
+		if w := get(t, path); w.Code != http.StatusOK {
+			t.Errorf("asset %q: status = %d, want %d", path, w.Code, http.StatusOK)
 		}
 	}
 }

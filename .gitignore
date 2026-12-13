@@ -41,5 +41,3 @@ go.work.sum
 
 #node modules
 node_modules/
-package.json
-package-lock.json

@@ -8,3 +8,9 @@
 .gitignore
 README.md
 *_test.go
+
+# Only needed to rebuild the CSS on a developer machine
+node_modules
+package.json
+package-lock.json
+styles

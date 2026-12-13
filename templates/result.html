@@ -1,8 +1,10 @@
 {{define "result"}}
   {{if .Error}}
-    <p role="alert">{{.Error}}</p>
+    <p role="alert" class="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-red-800">{{.Error}}</p>
   {{else}}
-    <p>Short link: <a href="{{.ShortURL}}">{{.ShortURL}}</a></p>
-    <p>for {{.OriginalURL}}</p>
+    <div class="rounded-md border border-green-300 bg-green-50 px-4 py-3">
+      <p>Short link: <a href="{{.ShortURL}}" class="font-semibold break-all text-green-800 underline hover:text-green-950">{{.ShortURL}}</a></p>
+      <p class="mt-1 text-sm break-all text-gray-600">for {{.OriginalURL}}</p>
+    </div>
   {{end}}
 {{end}}
