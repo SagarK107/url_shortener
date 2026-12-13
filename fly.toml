@@ -1,13 +1,12 @@
-# fly.toml app configuration file generated for url-shortener-sagarkaramb on 2026-12-13T12:45:43+05:30
+# fly.toml app configuration file generated for url-shortener-zv5ona on 2026-12-13T08:12:41Z
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
 
-app = 'url-shortener-sagarkaramb'
-primary_region = 'sin'
-
-kill_signal = "SIGTERM"
-kill_timeout = 15
+app = 'url-shortener-zv5ona'
+primary_region = 'iad'
+kill_signal = 'SIGTERM'
+kill_timeout = '15s'
 
 [build]
 [env]
