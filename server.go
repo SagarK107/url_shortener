@@ -107,7 +107,7 @@ func (srv *Server) redirect(w http.ResponseWriter, req *http.Request) {
 func (srv *Server) newMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health)
-	mux.HandleFunc("POST /shorten", srv.shorten)  // JSON API (curl, Postman)
+	mux.HandleFunc("POST /shorten", srv.shorten)   // JSON API (curl, Postman)
 	mux.HandleFunc("POST /links", srv.shortenForm) // HTML fragment for the HTMX form
 	mux.HandleFunc("GET /{shortenedURL}", srv.redirect)
 	mux.HandleFunc("GET /{$}", srv.home) // {$}: exactly "/", not a catch-all

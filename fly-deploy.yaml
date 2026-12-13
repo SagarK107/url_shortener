@@ -1,0 +1,32 @@
+name: CI
+
+on: push                # run on every push, to any branch
+
+permissions:
+  contents: read        # this workflow only needs to read the code
+
+jobs:
+  test:
+    runs-on: ubuntu-latest          # a fresh Linux machine each time
+    steps:
+      - uses: actions/checkout@v7   # copy the repo onto the machine
+      - uses: actions/setup-go@v7   # install Go...
+        with:
+          go-version-file: go.mod   # ...in the version go.mod asks for
+
+      # gofmt -l lists badly formatted files; fail if it lists any
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  deploy:
+    needs: test                          # only if every test step passed
+    if: github.ref == 'refs/heads/main'  # only from main
+    runs-on: ubuntu-latest
+    concurrency: deploy-group            # one deploy at a time
+    steps:
+      - uses: actions/checkout@v7
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy --remote-only --ha=false
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

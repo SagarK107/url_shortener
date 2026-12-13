@@ -38,3 +38,8 @@ go.work.sum
 *.db
 *.db-wal
 *.db-shm
+
+#node modules
+node_modules/
+package.json
+package-lock.json
