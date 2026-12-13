@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -60,8 +61,6 @@ func main() {
 
 	addr := config.Addr()
 
-	fmt.Printf("Server listening on %s (public URL %s)\n", addr, config.BaseURL)
-
 	server := &http.Server{
 		Addr:              addr,
 		Handler:           srv.newMux(),
@@ -71,18 +70,24 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	// Serve on the side. ListenAndServe blocks for as long as the server
-	// runs, so main must not call it directly or it could never reach the
-	// select below.
+	// Claim the port first. Once Listen succeeds, "listening" is true; if the
+	// port is taken, we exit here without ever printing it.
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		log.Fatalf("server failed: %v", err)
+	}
+	fmt.Printf("Server listening on %s (public URL %s)\n", addr, config.BaseURL)
+
+	// Serve on the side. Serve blocks for as long as the server runs, so
+	// main must not call it directly or it could never reach the select below.
 	go func() {
-		errCh <- server.ListenAndServe()
+		errCh <- server.Serve(listener)
 	}()
 
 	// Wait for whichever happens first: the server fails, or we are told to stop.
 	select {
 	case err := <-errCh:
-		// Shutdown hasn't been called, so this is a real failure,
-		// such as the port already being in use.
+		// Shutdown hasn't been called, so this is a real failure.
 		if !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("server failed: %v", err)
 		}

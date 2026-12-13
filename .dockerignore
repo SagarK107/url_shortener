@@ -1,0 +1,10 @@
+# Never send these to Docker: secrets, local data and files the build doesn't need.
+.env
+*.db
+*.db-wal
+*.db-shm
+*.exe
+.git
+.gitignore
+README.md
+*_test.go
